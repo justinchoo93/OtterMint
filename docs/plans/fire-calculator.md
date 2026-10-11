@@ -21,7 +21,12 @@ To see it working after implementation, sign in and click "FIRE" in the sidebar.
 - [x] (2026-10-09 21:10Z) Milestone 4: the FIRE destination (`src/components/fire/`) and its nav item, with 6 view tests. The full suite passes (709 passed, 49 gated skips); `tsc` and `eslint src` are clean apart from one earlier warning in `src/lib/sync-holdings.ts`.
 - [x] (2026-10-09 21:30Z) Milestone 5: an end-to-end run of the real app against a disposable database seeded with the mock's household, with screenshots at 1440 and 390; three layout fixes came out of it. The read-only production replay matched the expected figures (see Surprises & Discoveries). The export and the temporary test were deleted.
 - [x] (2026-10-09 21:40Z) Milestone 6: `origin/main` fast-forwarded to the branch (b87c79b) and the local main synced.
-- [ ] Production, waiting for the owner's go-ahead: apply `drizzle/0016_famous_harpoon.sql` by hand on the NAS (`docs/DEPLOYMENT.md` §5.5), then run `scripts/deploy.sh`.
+- [x] (2026-10-11) Production, on the owner's go-ahead:
+  - Rehearsed `drizzle/0016_famous_harpoon.sql` in a rolled-back transaction, then applied it with its journal row (id 17, hash `f452b4559aed…`, `created_at` 1791604840397), per `docs/DEPLOYMENT.md` §5.5.
+  - `scripts/deploy.sh` deployed 24316ee; health `{"status":"ok","db":"ok"}`.
+  - Inside the container, `GET` and `PUT /api/fire` without a session return 401, and the app logs show no errors.
+  - As `app_user` with the owner's id, `SELECT count(*) FROM fire_plans` returns 0 with no permission error.
+  - The owner's own plan starts empty; they fill it in on the page.
 
 ## Surprises & Discoveries
 
