@@ -21,6 +21,7 @@ vi.mock("recharts", () => {
 });
 
 import { MiniColumns } from "@/components/dashboard/CategoryTrendsCard";
+import { RecurringChargesCard } from "@/components/dashboard/RecurringChargesCard";
 import { TrendsView } from "@/components/dashboard/TrendsView";
 import type { CashflowMonth } from "@/lib/cashflow";
 import type { RecurringSummary } from "@/lib/recurring";
@@ -281,6 +282,40 @@ describe("TrendsView", () => {
     expect(within(card).getByText("$2,868")).toBeInTheDocument();
     expect(within(card).getByText("41%")).toBeInTheDocument();
     expect(within(card).getByText(/2 found/)).toBeInTheDocument();
+  });
+
+  it("sorts all charges by next expected date and restores monthly cost order without changing totals", () => {
+    const [rent, netflix] = RECURRING.charges;
+    const summary = {
+      ...RECURRING,
+      charges: [
+        { ...rent, nextExpected: "" },
+        { ...netflix, key: "gym", merchant: "Gym", amount: "30.00", monthlyEquivalent: "30.00", nextExpected: "2027-01-01" },
+        { ...netflix, key: "radio", merchant: "Radio", amount: "20.00", monthlyEquivalent: "20.00" },
+        netflix,
+      ],
+      monthlyTotal: "2917.99",
+      yearlyTotal: "35015.88",
+    };
+    render(<RecurringChargesCard state={{ status: "ready", summary }} />);
+    const cost = screen.getByRole("button", { name: "Monthly cost" });
+    const due = screen.getByRole("button", { name: "Due next" });
+    function expectOrder(selected: HTMLElement, merchants: string[]) {
+      expect(selected).toHaveAttribute("aria-pressed", "true");
+      const rows = screen.getAllByRole("row").slice(1);
+      expect(rows).toHaveLength(merchants.length);
+      merchants.forEach((name, i) => expect(within(rows[i]).getByText(name)).toBeInTheDocument());
+      for (const value of [/4 found/, "$2,918", "$35,016", "41%"]) {
+        expect(screen.getByText(value)).toBeInTheDocument();
+      }
+    }
+
+    const usual = ["Rent payment", "Gym", "Radio", "Netflix"];
+    expectOrder(cost, usual);
+    fireEvent.click(due);
+    expectOrder(due, ["Radio", "Netflix", "Gym", "Rent payment"]);
+    fireEvent.click(cost);
+    expectOrder(cost, usual);
   });
 
   it("keeps the cash-flow cards when only the recurring request fails", async () => {
