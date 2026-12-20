@@ -245,6 +245,7 @@ function txRows(seed, merchants, month, avg, n, catName, accounts, plus) {
       const limit = Number(q.limit ?? 200);
       return json({ count: items.length + 30, total: '1234.56', items: items.slice(0, limit) });
     }
+    if (p === '/api/analytics/uncategorized') return json({ groups: [], count: 0, outflow: '0.00', inflow: '0.00' });
     if (p === '/api/analytics/recurring') {
       const charge = (merchant, cadence, amount, last, next, extra) => ({ key: merchant.toLowerCase(), merchant, cadence, amount: fixed2(amount),
         monthlyEquivalent: fixed2(cadence === 'yearly' ? amount / 12 : cadence === 'weekly' ? amount * 52 / 12 : amount),

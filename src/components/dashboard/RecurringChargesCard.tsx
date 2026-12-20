@@ -1,6 +1,7 @@
 "use client";
 
-import { Card, CardHeader, cx, EmptyState, Skeleton } from "@/components/ui";
+import { useState } from "react";
+import { Card, CardHeader, cx, EmptyState, SegmentedControl, Skeleton } from "@/components/ui";
 import type { Cadence, RecurringCharge, RecurringSummary } from "@/lib/recurring";
 import { formatCurrency, formatWholeCurrency } from "@/lib/format";
 
@@ -55,9 +56,23 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Every merchant that charges on a steady schedule, largest monthly cost first. Not scoped by the time range. */
+function byNextExpected(a: RecurringCharge, b: RecurringCharge) {
+  // ISO dates sort chronologically. Keep undated charges last and ties in API order.
+  if (!a.nextExpected) return b.nextExpected ? 1 : 0;
+  if (!b.nextExpected) return -1;
+  return a.nextExpected.localeCompare(b.nextExpected);
+}
+
+const SORT_OPTIONS = [
+  { value: "cost", label: "Monthly cost" },
+  { value: "due", label: "Due next" },
+] as const;
+
 export function RecurringChargesCard({ state }: RecurringChargesCardProps) {
+  const [sort, setSort] = useState<"cost" | "due">("cost");
   const summary = state.summary;
+  const charges = summary?.charges ?? [];
+  const rows = sort === "due" ? [...charges].sort(byNextExpected) : charges;
   const found = summary ? `${summary.charges.length} found` : null;
   return (
     <Card aria-label="Recurring charges" className="flex flex-col">
@@ -87,6 +102,15 @@ export function RecurringChargesCard({ state }: RecurringChargesCardProps) {
         </EmptyState>
       ) : (
         <div className={cx("mt-4 transition-opacity", state.status === "loading" && "opacity-60")}>
+          <SegmentedControl
+            ariaLabel="Sort recurring charges"
+            options={SORT_OPTIONS}
+            value={sort}
+            onChange={setSort}
+            size="sm"
+            fullWidth
+            className="mb-2 sm:inline-flex sm:w-auto"
+          />
           <table className="w-full border-collapse text-[13px]">
             <thead>
               <tr className="text-left text-xs font-medium text-ink-muted">
@@ -99,14 +123,15 @@ export function RecurringChargesCard({ state }: RecurringChargesCardProps) {
               </tr>
             </thead>
             <tbody>
-              {summary.charges.map((charge) => {
+              {rows.map((charge) => {
+                const next = charge.nextExpected ? shortDate(charge.nextExpected, summary.asOf) : null;
                 const chips = notes(charge, summary.asOf);
                 return (
                   <tr key={charge.key} className="border-t border-line-subtle">
                     <td className="py-2.5 pr-3 pl-2.5 align-top">
                       <span className="block truncate text-sm text-ink">{charge.merchant}</span>
                       <span className="mt-0.5 block text-[11px] text-ink-muted md:hidden">
-                        {CADENCE_LABEL[charge.cadence]} · next {shortDate(charge.nextExpected, summary.asOf)}
+                        {CADENCE_LABEL[charge.cadence]} · {next ? `next ${next}` : "Next date unknown"}
                         {chips.length > 0 ? ` · ${chips.map((c) => c.tag).join(" · ")}` : ""}
                       </span>
                     </td>
@@ -120,7 +145,7 @@ export function RecurringChargesCard({ state }: RecurringChargesCardProps) {
                       {shortDate(charge.lastDate, summary.asOf)}
                     </td>
                     <td className="hidden py-2.5 pr-3 align-top text-ink-secondary md:table-cell">
-                      {shortDate(charge.nextExpected, summary.asOf)}
+                      {next ?? "—"}
                     </td>
                     <td className="hidden py-2.5 pr-2.5 align-top md:table-cell">
                       {chips.length > 0 && (
