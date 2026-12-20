@@ -1,0 +1,24 @@
+name: PR base
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  current:
+    name: Current with main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the head contains main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$HEAD_SHA" --jq '.behind_by')
+          if [ "$behind" != 0 ]; then
+            echo "::error::Update this branch with the latest main before merging."
+            exit 1
+          fi
