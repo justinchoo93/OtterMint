@@ -417,6 +417,45 @@ describe("InvestmentsView hero", () => {
     expect(screen.getByText("3 positions and cash in Charles Schwab ····5111 · sorted by value")).toBeInTheDocument();
   });
 
+  it("clears both holdings filters in one click while keeping the selected account and period", async () => {
+    const stub = stubFetch(() => ok(fixture()));
+    render(<InvestmentsView />);
+    await findHero();
+    fireEvent.click(screen.getByRole("button", { name: "MTD" }));
+    await waitFor(() => expect(hero().closest("[aria-busy]")).toHaveAttribute("aria-busy", "false"));
+    const accounts = within(screen.getByRole("group", { name: "Account filter" }));
+    fireEvent.click(accounts.getByRole("button", { name: /6093/ }));
+    const holdings = within(screen.getByRole("region", { name: "Holdings" }));
+    const search = holdings.getByRole("searchbox");
+    fireEvent.click(holdings.getByRole("button", { name: "Stocks" }));
+    fireEvent.change(search, { target: { value: "VTI" } });
+    expect(holdings.getByText("No holdings match.")).toBeInTheDocument();
+    expect(holdings.queryByTestId("holding-row")).toBeNull();
+
+    fireEvent.click(holdings.getByRole("button", { name: "Clear filters" }));
+
+    expect(search).toHaveValue("");
+    expect(holdings.getByRole("button", { name: "All", pressed: true })).toBeInTheDocument();
+    expect(holdings.getAllByTestId("holding-row")).toHaveLength(3);
+    expect(holdings.getByText("CRWD")).toBeInTheDocument();
+    expect(holdings.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    expect(accounts.getByRole("button", { name: /6093/, pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "MTD", pressed: true })).toBeInTheDocument();
+    expect(stub).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not offer to clear filters when the selected account has no holdings", async () => {
+    const positions = fixture().positions.filter((p) => p.accountId !== "acc_6093");
+    stubFetch(() => ok(fixture({ positions })));
+    render(<InvestmentsView />);
+    await findHero();
+    fireEvent.change(screen.getByLabelText("Search holdings"), { target: { value: "VTI" } });
+    const accounts = within(screen.getByRole("group", { name: "Account filter" }));
+    fireEvent.click(accounts.getByRole("button", { name: /6093/ }));
+    expect(screen.getByText("No holdings yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
   it("shows the allocation by security type with shares that sum to the whole", async () => {
     stubFetch(() => ok(fixture()));
     render(<InvestmentsView />);

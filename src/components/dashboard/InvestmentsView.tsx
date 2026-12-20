@@ -371,6 +371,7 @@ export function InvestmentsView({ refreshKey }: InvestmentsViewProps) {
       <InvestmentSummaryTiles tiles={summary} />
       <HoldingsTable
         groups={model.visibleGroups}
+        hasHoldings={model.groups.length > 0}
         totalValue={model.totalValue}
         subtitle={holdingsSubtitle}
         showAccount={showAccount}
