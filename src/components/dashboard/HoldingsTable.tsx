@@ -2,12 +2,14 @@
 
 import type { CSSProperties } from "react";
 import { Search } from "lucide-react";
-import { Card, CardHeader, DeltaIndicator, EmptyState, SegmentedControl, cx } from "@/components/ui";
+import { Button, Card, CardHeader, DeltaIndicator, EmptyState, SegmentedControl, cx } from "@/components/ui";
 import { formatCurrency, formatSignedPercent, formatSignedWholeCurrency } from "@/lib/format";
 import { HOLDINGS_FILTERS, formatSecurityLabel, type HoldingGroup, type HoldingsFilter } from "@/lib/investments-model";
 
 export interface HoldingsTableProps {
   groups: HoldingGroup[];
+  /** Whether the selected accounts have any holdings before filtering. */
+  hasHoldings: boolean;
   /** Total value of every scoped group, filtered or not, for the weight column. */
   totalValue: number;
   subtitle: string;
@@ -41,6 +43,7 @@ const RIGHT = "hidden text-right font-mono text-xs text-ink-secondary tabular-nu
 /** Positions grouped by security, one row each, cash pinned last. */
 export function HoldingsTable({
   groups,
+  hasHoldings,
   totalValue,
   subtitle,
   showAccount,
@@ -65,7 +68,7 @@ export function HoldingsTable({
       <div className="p-5 sm:px-6 sm:pt-5 sm:pb-4">
         <CardHeader
           title="Holdings"
-          subtitle={subtitle}
+          subtitle={hasHoldings ? subtitle : undefined}
           actions={
             <>
               <SegmentedControl
@@ -114,7 +117,22 @@ export function HoldingsTable({
 
       {groups.length === 0 && (
         <div className="px-5 pb-5 sm:px-6">
-          <EmptyState compact>No holdings match.</EmptyState>
+          {hasHoldings ? (
+            <EmptyState compact className="flex flex-col items-center gap-2">
+              <span>No holdings match.</span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  onFilter("all");
+                  onQuery("");
+                }}
+              >
+                Clear filters
+              </Button>
+            </EmptyState>
+          ) : (
+            <EmptyState compact>No holdings yet.</EmptyState>
+          )}
         </div>
       )}
 
@@ -189,31 +207,33 @@ export function HoldingsTable({
         );
       })}
 
-      <div
-        className={cx(rowClass, "border-t border-line-subtle py-3.5 text-caption font-semibold text-ink")}
-        style={gridStyle}
-      >
-        <span>Total</span>
-        {showAccount && <span className={CELL} />}
-        <span className={CELL} />
-        <span className={CELL} />
-        <span className={CELL} />
-        <span className="flex flex-col items-end gap-0.5 sm:contents">
-          <span className="text-right font-mono text-sm tabular-nums">{formatCurrency(totalValue)}</span>
-          <span className={RIGHT}>100%</span>
-          <span
-            className={cx(
-              "flex flex-col items-end gap-0.5 font-mono text-xs tabular-nums",
-              totals.gain > 0 ? "text-positive" : totals.gain < 0 ? "text-negative" : "text-ink-secondary"
-            )}
-          >
-            <span>{formatSignedWholeCurrency(totals.gain)}</span>
-            {totals.gainPct !== null && (
-              <span className="whitespace-nowrap text-micro font-normal">{formatSignedPercent(totals.gainPct)} vs cost</span>
-            )}
+      {hasHoldings && (
+        <div
+          className={cx(rowClass, "border-t border-line-subtle py-3.5 text-caption font-semibold text-ink")}
+          style={gridStyle}
+        >
+          <span>Total</span>
+          {showAccount && <span className={CELL} />}
+          <span className={CELL} />
+          <span className={CELL} />
+          <span className={CELL} />
+          <span className="flex flex-col items-end gap-0.5 sm:contents">
+            <span className="text-right font-mono text-sm tabular-nums">{formatCurrency(totalValue)}</span>
+            <span className={RIGHT}>100%</span>
+            <span
+              className={cx(
+                "flex flex-col items-end gap-0.5 font-mono text-xs tabular-nums",
+                totals.gain > 0 ? "text-positive" : totals.gain < 0 ? "text-negative" : "text-ink-secondary"
+              )}
+            >
+              <span>{formatSignedWholeCurrency(totals.gain)}</span>
+              {totals.gainPct !== null && (
+                <span className="whitespace-nowrap text-micro font-normal">{formatSignedPercent(totals.gainPct)} vs cost</span>
+              )}
+            </span>
           </span>
-        </span>
-      </div>
+        </div>
+      )}
     </Card>
   );
 }
